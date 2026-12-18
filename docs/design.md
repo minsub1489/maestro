@@ -1,4 +1,4 @@
-# MAESTRO 설계와 구현 범위
+# ROUNDTABLE 설계와 구현 범위
 
 ## 내 작업
 
@@ -18,3 +18,15 @@ Obsidian 보관함과 프로젝트 폴더를 따로 지정한다. 문서의 선�
 ## 참고 프로젝트
 
 [Paperclip](https://github.com/paperclipai/paperclip)의 에이전트별 집계, [SillyTavern](https://docs.sillytavern.app/usage/core-concepts/groupchats/)의 발언 순서, [LibreChat](https://www.librechat.ai/docs/features/agents)의 역할과 멘션, [AutoGen](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/tutorial/termination.html)의 종료 조건, [Langfuse](https://langfuse.com/docs/observability/features/token-and-cost-tracking)의 사용량 출처 구분을 참고했다.
+
+## 공동 회의 구현
+
+게스트 서버와 로컬 앱의 권한을 분리했다. 게스트는 방장이 공유한 회의에만 입장을 요청할 수 있다. 방장은 공유 중인 발언을 전달하고 새 게스트 발언을 가져온다. AI 질문 요청은 검토 대기 상태의 일반 발언으로 들어온다. 게스트의 이름이나 @멘션으로 AI 호출을 시작하지 않는다. 공유 중인 방에서 완료된 자동 응답의 토큰은 방장 화면에서 집계한다.
+
+| 참고한 오픈소스 | 적용한 부분 |
+| --- | --- |
+| [AIGIT](https://github.com/beyondworks/aigit) | AI별 연결 방식과 공유 범위를 구분하고 초대된 참가자의 접근을 제한한다. 외부 공개 터널 대신 로컬 네트워크만 사용한다. |
+| [Open WebUI](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/keyboard-shortcuts.mdx) | ⌘K로 방, 에이전트, 발언을 한 번에 찾고 원문으로 이동한다. |
+| [Agentrove](https://github.com/Mng-dev-ai/agentrove) | 사용자와 여러 에이전트가 같은 채널에서 협의하고 작업 파일 검토는 별도 공간에서 진행한다. |
+| [LobeHub](https://github.com/lobehub/lobehub) | 에이전트마다 역할을 지정하고 마지막 발언에서 쟁점을 정리한다. 최종 실행 권한은 사람이 가진다. |
+| [dotline](https://github.com/okgrit/dotline) | 요청과 답변을 분리한다. 외부 앱에서 답변을 가져오는 동안 다음 순서를 기다린다. |

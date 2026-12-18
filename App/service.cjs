@@ -3,6 +3,8 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cryp
 const {DatabaseSync}=require('node:sqlite'),{spawn}=require('node:child_process')
 const home=os.homedir(),bin=path.join(home,'.local/bin')
 const tools=['codex','agy','gemini'].map(name=>[bin,'/usr/local/bin','/opt/homebrew/bin'].map(d=>path.join(d,name)).find(p=>fs.existsSync(p)))
+const bundled='/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'
+if(home===os.userInfo().homedir&&fs.existsSync(bundled))tools[0]=bundled
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex')
 function check(ok,message){if(!ok)throw Error(message)}
 function parse(id,out){
@@ -32,9 +34,10 @@ function profile(id,tmp){
  const sub=p=>'(subpath '+JSON.stringify(p)+')'
  return '(version 1)(allow default)(deny file-write*)(deny file-read-data (subpath "/Users") (subpath "/Volumes") (subpath "/private/tmp") (subpath "/private/var/folders"))(allow file-read-data '+
  ['/bin','/sbin','/System','/private/var/db/dyld','/usr','/opt/homebrew','/Library/Apple','/private/etc','/private/var/db/timezone','/dev',...allowed].map(sub).join(' ')+
- ')(allow file-read-data file-write* '+sub(tmp)+' '+sub(allowed[2])+' (literal "/dev/null"))(deny appleevent-send)'
+ ')(allow file-read-data file-write* '+sub(tmp)+' '+sub(allowed[2])+(id===1?' '+sub(home+'/.gemini/config/projects'):'')+' (literal "/dev/null"))(deny appleevent-send)'
 }
-let active
+let active,shared
+const guest=require('./guest.cjs')
 async function run({id,prompt,timeout,probe}){
  check(!active,'다른 요청이 진행 중입니다.')
  check(Number.isInteger(id)&&tools[id]&&id>=0&&id<3,'CLI를 찾을 수 없습니다.')
@@ -51,13 +54,14 @@ async function run({id,prompt,timeout,probe}){
   active=message=>{reason=message;if(child.pid)try{process.kill(-child.pid,'SIGKILL')}catch{}}
   const timer=setTimeout(()=>active('제한 시간이 지났습니다.'),Math.min(timeout||60000,60000))
   child.stdout.setEncoding('utf8').on('data',s=>{out+=s;if(out.length>4000000)active('응답 크기를 초과했습니다.')})
-  child.stderr.on('data',s=>{if(err.length<500)err+=s})
+  child.stderr.on('data',s=>{if(err.length<8192)err+=s})
   child.on('error',()=>{reason='실행 실패'})
   child.stdin.on('error',()=>{})
   child.on('close',code=>{
    clearTimeout(timer);active=null
    try{
     check(!reason,reason)
+    if(err.includes('IneligibleTierError'))throw Error('이 계정은 Gemini CLI를 지원하지 않습니다. Gemini 앱을 이용하세요.')
     check(code===0,/permitted|denied|sandbox/i.test(err)?'격리 환경에서 접근이 거부됐습니다. 직접 전달을 이용하세요.':'CLI 실행 실패 · 터미널에서 로그인 및 설정을 확인하세요.')
     resolve(probe?out.trim().slice(0,80):parse(id,out))
    }catch(e){reject(e)}
@@ -104,6 +108,17 @@ function service(dir){
   root=get(key)
   pattern=project?code:/\.md$/i
   switch(op){
+   case 'addresses':return guest.interfaces()
+   case 'host':{
+    check(!shared,'다른 방에서 공유 중입니다.')
+    shared=await guest.createRoom(a)
+    return {link:shared.link,expires:shared.expires,fingerprint:shared.fingerprint}
+   }
+   case 'poll':return shared?.poll()||{closed:true}
+   case 'admit':shared?.admit(a.id);return true
+   case 'remove':shared?.remove(a.id);return true
+   case 'publish':shared?.publish(a.author,a.text);return true
+   case 'end':shared?.close();shared=null;return true
    case 'init':return {value:get('app'),tools:tools.map(Boolean),root,project:get('project')}
    case 'store':put('app',a.value);return true
    case 'project':case 'folder':{
@@ -163,5 +178,5 @@ if(require.main===module){
   const send=data=>process.stdout.write(JSON.stringify({id,...data})+'\n')
   try{send({result:await api(op,args)})}catch(e){send({error:e.code==='EEXIST'?'같은 이름이 있습니다.':e.message})}
  })
- input.on('close',()=>active?.('종료'))
+ input.on('close',()=>{shared?.close();active?.('종료')})
 }

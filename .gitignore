@@ -17,7 +17,9 @@ review/
 prototype.html
 MAESTRO.md
 assets/*.png
-!assets/Maestro-*.png
+!assets/Roundtable-*.png
 .obsidian/
 .codex/
 .private/
+!assets/Host-Profile.png
+ROUNDTABLE.md

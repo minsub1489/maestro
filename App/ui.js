@@ -2,7 +2,7 @@ const icons={"SquareTerminal":"<path d=\"m7 11 2-2-2-2\"/><path d=\"M11 13h4\"/>
 const $=s=>document.querySelector(s),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
 const btn=(id,k,t='',cl='',title=t)=>'<button id="'+id+'" class="'+cl+'" aria-label="'+esc(title)+'">'+(k?icon(k):'')+t+'</button>';
-const avatars=new Map(Object.entries({'나':'Maestro-Profile',Codex:'Codex',Antigravity:'Antigravity',dot:'dot',muse:'Muse','피클':'Pickle','Gemini Agent':'Gemini'}).map(([k,v])=>[k,'assets/'+v+'.png']))
+const avatars=new Map(Object.entries({'나':'Host-Profile',Codex:'Codex',Antigravity:'Antigravity',dot:'dot',muse:'Muse','피클':'Pickle','Gemini Agent':'Gemini'}).map(([k,v])=>[k,'assets/'+v+'.png']))
 function ava(i){
  const name=i<0?'나':agents[i][0],src=avatars.get(name);
  if(!src)return '<span class="ava" style="--bg:#e3eee7;--fg:#276245">'+icon('Bot')+'</span>';
@@ -11,9 +11,9 @@ function ava(i){
 const nav=$('nav'),main=$('main'),dlg=$('dialog');
 function side(){
 const work=view==='work';
-nav.innerHTML='<div class="brand row"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"> <path fill="#FFE298" d="M3 18Q2.5 15 5 16.7L20 27 30.5 10Q32 7.6 33.5 10L44 27 59 16.7Q61.5 15 61 18L55 44H9ZM10.2 49H53.8L53 52.5Q52.5 54 51 54H13Q11.5 54 11 52.5Z"/></svg><span class="wordmark">MAESTRO</span></div><div class="switch">'+btn('work','NotebookPen','내 작업',work?'on':'')+btn('hub','Bot','에이전트',work?'':'on')+'</div>'+
+nav.innerHTML='<div class="brand row"><img src="assets/Roundtable-Mark.png" alt=""><span class="wordmark">ROUNDTABLE</span></div><div class="switch">'+btn('work','NotebookPen','내 작업',work?'on':'')+btn('hub','Bot','에이전트',work?'':'on')+'</div>'+
 (work?workNav():
-btn('agents','Blocks','에이전트 관리',view==='agents'?'active':'')+btn('usage','ChartNoAxesColumn','사용량',view==='usage'?'active':'')+'<div class="row spread label">대화방'+btn('new','Plus','','','새 대화방')+'</div>'+rooms.map((r,i)=>btn('r'+i,'Hash','<span class="cut">'+esc(r.name)+'</span>',view==='room'&&r===room?'active':'',r.name)).join(''))+
+btn('search','Hash','빠른 검색　⌘K')+btn('agents','Blocks','에이전트 관리',view==='agents'?'active':'')+btn('usage','ChartNoAxesColumn','사용량',view==='usage'?'active':'')+'<div class="row spread label">대화방'+btn('new','Plus','','','새 대화방')+'</div>'+rooms.map((r,i)=>btn('r'+i,'Hash','<span class="cut">'+esc(r.name)+'</span>',view==='room'&&r===room?'active':'',r.name)).join(''))+
 '<div class="bottom"><small>'+esc(running?running.room.name+' · 진행 중':'이 Mac에 저장됨')+'</small></div>';
 }
 function head(title,buttons=''){return '<header>'+btn('menu','Menu','','mobile','메뉴')+'<h1 class="cut">'+esc(title)+'</h1>'+buttons+'</header>'}
@@ -22,7 +22,7 @@ side();$('#shade').className='';nav.className='';
 if(view==='work')return workPage();
 if(view==='agents')return agentPage();
 if(view==='usage')return usagePage();
-main.innerHTML=head(room.name,btn('invite','UserRoundPlus','<span class="wide">초대</span>','','초대')+btn('start','Play','회의 시작','primary')+btn('info','PanelRight','','narrow','방 정보'))+
+main.innerHTML=head(room.name,(room.dm==null?btn('people','UserRoundPlus',shared?.room===room?'참가자 '+shared.people.length:'게스트 초대','outline'):'')+btn('invite','Plus','<span class="wide">AI 초대</span>','','AI 초대')+btn('start','Play','회의 시작','primary')+btn('info','PanelRight','','narrow','방 정보'))+
 '<div class="layout"><div class="chat">'+(room.agenda?'<div class="pin">'+icon('Pin')+'<b>안건</b> <span class="cut">'+esc(room.agenda)+'</span></div>':'')+'<div id="feed" role="log"></div><div id="state" aria-live="polite"></div><div class="composer"><textarea rows="2" id="input" aria-label="메시지" placeholder="메시지를 입력하거나 @로 지정하세요"></textarea><div class="row">'+btn('mention','AtSign','','','대상 지정')+btn('attach','FileText','노트 가져오기','muted')+btn('send','ArrowUp','','primary','보내기')+'</div></div></div><aside></aside></div>';
 $('#input').value=room.draft;$('#input').oninput=e=>{room.draft=e.target.value;persist()};
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();send()}};

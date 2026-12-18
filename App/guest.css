@@ -1,0 +1,15 @@
+*{box-sizing:border-box}body{color-scheme:dark;background:#000;color:#eee;font:16px/1.65 -apple-system,sans-serif;max-width:740px;margin:auto;padding:24px 20px 172px;overflow-wrap:anywhere}
+header{color:#ead9ab;font-size:15px;font-weight:700;letter-spacing:.1em;border-bottom:1px solid #252525;padding-bottom:20px}
+span,#status{color:#aaa;font-size:14px;font-weight:400;letter-spacing:0}
+h1{font-size:24px;margin-top:32px}article{white-space:pre-wrap;margin:26px 0}b{display:block;color:#e7d7ad}
+button,input,textarea{font:inherit;border:1px solid #393837;padding:10px 14px;border-radius:12px;background:#101010;color:white}
+input:focus,textarea:focus{outline:1px solid #8c805e;box-shadow:0 0 20px #edd28312}
+button{background:#ead8a6;color:#171512;font-weight:600;cursor:pointer}
+form,div{display:flex;gap:8px;justify-content:end;flex-wrap:wrap}input{min-width:100px;flex:1}
+footer{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(740px,100%);padding:10px 20px 20px;background:black}
+textarea{width:100%;resize:none}#ask{background:#191919;color:#ded4bd}
+header{display:flex;gap:10px;align-items:center}header span{margin-left:auto}
+
+header{position:sticky;top:0;background:#000;padding:14px 0;z-index:2}
+body{padding-top:0}
+textarea::placeholder,input::placeholder{color:#a09d97}

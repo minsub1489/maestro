@@ -68,3 +68,31 @@ nav .active,.pin,.status{background:#211d13}
 .bar{background:#262629}
 button:not(.primary):hover{background:#202022}
 #start{box-shadow:0 0 18px #ffdc8012}
+
+/* Starlight */
+:root{--jade:#e7d6ac}
+nav .active,.pin,.status{background:#191710}
+nav .active,.switch .on svg{color:var(--jade)}.brand path{fill:var(--jade)}
+.primary:hover{background:#f4e5c2}
+.bar i{background:var(--jade)!important}
+.composer{position:relative;isolation:isolate;transition:box-shadow .32s,border-color .32s;background:#09090b}
+.composer textarea:focus,.composer textarea:focus-visible{outline:none}
+.composer:focus-within{border-color:#665f50;box-shadow:0 0 10px #edce8410,0 0 36px #ecc9770c,inset 0 0 22px #ffde9705}
+.composer:has(textarea:focus-visible){border-color:#827863}
+.composer:focus-within::before,.composer:focus-within::after{content:'';pointer-events:none;position:absolute;inset:-1px;border-radius:inherit}
+.composer:focus-within::before{background:radial-gradient(ellipse 112px 22px at 18% 0%,#ffe4a50f,transparent),radial-gradient(ellipse 140px 14px at 76% 100%,#ffe4a512,transparent),radial-gradient(ellipse 110px 2px at 18% 0%,#fff5ccbf,transparent),radial-gradient(ellipse 130px 2px at 76% 100%,#ffe4a5a8,transparent);animation:glint 5s ease-in-out infinite alternate}
+.composer:focus-within::after{background:radial-gradient(circle at 18% 1px,#fffce6 0 1px,#ffe09944 2px,transparent 8px),radial-gradient(circle at 76% calc(100% - 1px),#fff9d8 0 1px,#ffe09930 2px,transparent 7px);animation:glint 3.8s ease-in-out infinite alternate-reverse}
+@keyframes glint{from{opacity:.32}to{opacity:.95}}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:1px solid #b5a783;outline-offset:3px}
+.sharing{color:#d7c69e;font-size:13px;margin:6px 0}
+#results button{display:block;text-align:left}
+#results{max-height:45vh;overflow:auto}
+#people{color:#e4d4ae}
+@media(max-width:1000px){header{gap:5px;padding:0 12px}header button{font-size:13px;padding:6px}}
+.brand img{width:29px;height:29px}
+.wordmark{font-size:15px;letter-spacing:.09em}
+.help{margin-top:clamp(36px,14vh,140px)}
+.help img{width:64px}
+.help h2{font-size:25px}
+#guestInvite{color:#ebd9ad;background:#1c1913;border-color:#40392b;padding-inline:18px}
+#guestInvite:hover{background:#28231a}

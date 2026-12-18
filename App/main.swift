@@ -12,9 +12,14 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRep
     func applicationDidFinishLaunching(_ note: Notification) {
         let resources = Bundle.main.resourceURL!
         let smoke = CommandLine.arguments.contains("--self-check")
+        if !smoke, let id=Bundle.main.bundleIdentifier, let previous=NSRunningApplication.runningApplications(withBundleIdentifier:id).first(where:{$0.processIdentifier != ProcessInfo.processInfo.processIdentifier}) {
+            previous.activate(options:[])
+            NSApp.terminate(nil)
+            return
+        }
         let db = smoke ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MAESTRO")
         let menu = NSMenu()
-        let app = menu.addItem(withTitle:"MAESTRO",action:nil,keyEquivalent:"")
+        let app = menu.addItem(withTitle:"ROUNDTABLE",action:nil,keyEquivalent:"")
         app.submenu = NSMenu()
         app.submenu!.addItem(withTitle:"종료",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         let edit = menu.addItem(withTitle:"편집",action:nil,keyEquivalent:"")
@@ -40,12 +45,12 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRep
         web = WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate = self
         window = NSWindow(contentRect:NSRect(x:0,y:0,width:1320,height:840),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title = "MAESTRO"
+        window.title = "ROUNDTABLE"
         window.minSize = NSSize(width:800,height:570)
         window.appearance = NSAppearance(named:.darkAqua)
         window.contentView = web
         window.center()
-        window.setFrameAutosaveName("Maestro")
+        window.setFrameAutosaveName("Roundtable")
         if !smoke {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps:true)
@@ -94,6 +99,19 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRep
     }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,replyHandler:@escaping(Any?,String?)->Void){
         guard message.frameInfo.isMainFrame, var msg = message.body as? [String:Any],let op = msg["op"] as? String, worker.isRunning else {replyHandler(nil,"서비스 연결 실패");return}
+        if op=="handoff" || op=="copy" {
+            guard let args = msg["args"] as? [String:Any],let text = args["text"] as? String else {replyHandler(nil,"내용을 확인하세요.");return}
+            let board = NSPasteboard.general
+            board.clearContents()
+            board.setString(text,forType:.string)
+            if op=="copy" {replyHandler(true,nil);return}
+            let targets = [2:"/Applications/ChatGPT.app",3:"/Applications/Muse.app",4:"/Applications/Pickle.app",5:"/Applications/Gemini.app"]
+            guard let id=args["id"] as? Int,let path=targets[id] else {replyHandler(nil,"연결된 앱이 없습니다.");return}
+            NSWorkspace.shared.openApplication(at:URL(fileURLWithPath:path),configuration:NSWorkspace.OpenConfiguration()){ app,_ in
+                DispatchQueue.main.async {replyHandler(app != nil,nil)}
+            }
+            return
+        }
         if op=="folder" || op=="project" {
             let panel = NSOpenPanel()
             panel.canChooseFiles = false

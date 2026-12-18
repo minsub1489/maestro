@@ -1,0 +1,38 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {createRoom}=require('../App/guest.cjs')
+test('guest scoped admission, revocation and no command access',async t=>{
+ const r=await createRoom({name:'test',address:'127.0.0.1'})
+ t.after(()=>r.close())
+ const [url,key]=r.link.split('#')
+ const post=async(token,op,arg={})=>fetch(url+'room',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',origin:new URL(url).origin},body:JSON.stringify({op,...arg})})
+ assert.equal((await post('bad','join')).status,403)
+ const {token}=await (await post(key,'join',{name:'guest'})).json()
+ r.publish('방장','secret')
+ assert.equal((await post(token,'say',{text:'hello'})).status,403)
+ const user=r.poll().people[0]
+ r.admit(user.id)
+ assert.equal((await post(token,'run')).status,403)
+ assert.equal((await post(token,'save')).status,403)
+ assert.equal((await post(token,'ask',{text:'AI please'})).status,200)
+ assert.equal(r.poll().events[0].kind,'ask')
+ assert.equal(r.poll().events.length,0)
+ r.publish('방장','hello')
+ const v=await (await post(token,'read')).json()
+ assert(!JSON.stringify(v).includes('secret'));assert.equal(v.messages.at(-1).text,'hello')
+ r.remove(user.id)
+ assert.equal((await post(token,'read')).status,403)
+})
+test('HTTPS invite fingerprint matches actual server and HTML contains no token',async t=>{
+ const r=await createRoom({address:'127.0.0.1',name:'TLS',secure:true})
+ t.after(()=>r.close())
+ const url=new URL(r.link)
+ await new Promise((resolve,reject)=>{
+  require('https').get(url,{rejectUnauthorized:false},res=>{
+   assert.equal(res.socket.getPeerCertificate().fingerprint256,r.fingerprint)
+   assert.equal(res.statusCode,200)
+   let body=''
+   res.on('data',chunk=>body+=chunk)
+   res.on('end',()=>{assert(!body.includes(url.hash.slice(1)));resolve()})
+  }).on('error',reject)
+ })
+})
