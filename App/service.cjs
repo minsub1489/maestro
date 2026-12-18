@@ -5,7 +5,6 @@ const home=os.homedir(),bin=path.join(home,'.local/bin')
 const tools=['codex','agy','gemini'].map(name=>[bin,'/usr/local/bin','/opt/homebrew/bin'].map(d=>path.join(d,name)).find(p=>fs.existsSync(p)))
 const bundled='/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'
 if(home===os.userInfo().homedir&&fs.existsSync(bundled))tools[0]=bundled
-const hash=data=>crypto.createHash('sha256').update(data).digest('hex')
 function check(ok,message){if(!ok)throw Error(message)}
 function parse(id,out){
  let text='',tokens=null,complete=false
@@ -75,38 +74,7 @@ function service(dir){
  db.exec('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY,value TEXT)')
  const get=k=>db.prepare('SELECT value FROM state WHERE key=?').get(k)?.value
  const put=(k,v)=>db.prepare('INSERT OR REPLACE INTO state VALUES(?,?)').run(k,v)
- let root,pattern
- const code=/\.(swift|kt|dart|m?js|jsx|ts|tsx|css|html|py|go|rs|java|cpp|h|c|txt|vue|rb|sql)$/i
- function file(name){
-  check(root&&fs.realpathSync(root)===root,'보관함을 다시 연결하세요.')
-  check(typeof name==='string'&&pattern.test(name)&&!name.includes('\0'),'허용되지 않은 파일입니다.')
-  let p=root
-  for(const part of name.split('/')){
-   check(part&&!part.startsWith('.'),'숨김 경로는 사용할 수 없습니다.')
-   p=path.join(p,part)
-   const stat=fs.lstatSync(p,{throwIfNoEntry:false})
-   check(!stat||(!stat.isSymbolicLink()&&(stat.isDirectory()||stat.isFile()&&stat.nlink===1)),'외부 링크는 사용할 수 없습니다.')
-  }
-  return p
- }
- function list(){
-  const files=[]
-  function walk(p){
-   for(const d of fs.readdirSync(p,{withFileTypes:true})){
-    if(d.name.startsWith('.')||['node_modules','dist','build'].includes(d.name))continue
-    const f=path.join(p,d.name)
-    if(d.isDirectory())walk(f)
-    else if(d.isFile()&&pattern.test(f))files.push(path.relative(root,f))
-   }
-  }
-  if(root){check(fs.realpathSync(root)===root,'보관함 경로가 변경되었습니다.');walk(root)}
-  return {root,files:files.sort()}
- }
  return async(op,a={})=>{
-  const project=['project','sources','source','apply','editor'].includes(op)
-  const key=project?'project':'root'
-  root=get(key)
-  pattern=project?code:/\.md$/i
   switch(op){
    case 'addresses':return guest.interfaces()
    case 'host':{
@@ -119,49 +87,8 @@ function service(dir){
    case 'remove':shared?.remove(a.id);return true
    case 'publish':shared?.publish(a.author,a.text);return true
    case 'end':shared?.close();shared=null;return true
-   case 'init':return {value:get('app'),tools:tools.map(Boolean),root,project:get('project')}
+   case 'init':return {value:get('app'),tools:tools.map(Boolean)}
    case 'store':put('app',a.value);return true
-   case 'project':case 'folder':{
-    const old=root
-    try{root=fs.realpathSync(a.root)
-     check(root!=='/'&&root!==home&&!root.split('/').some(part=>part.startsWith('.')),'개별 작업 폴더를 선택하세요.')
-     const result=list();put(key,root);return result}
-    catch(e){root=old;throw e}
-   }
-   case 'sources':case 'list':return list()
-   case 'source':case 'read':{
-    const p=file(a.name)
-    check(fs.statSync(p).size<4000000,'4MB 이하의 파일만 열 수 있습니다.')
-    const data=fs.readFileSync(p)
-    return {body:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data),hash:hash(data)}
-   }
-   case 'apply':case 'save':{
-    if(project)check(a.hash,'기존 파일을 먼저 여세요.')
-    check(typeof a.body==='string','잘못된 내용입니다.')
-    const p=file(a.name),data=Buffer.from(a.body)
-    check(data.length<4000000,'4MB 이하로 저장하세요.')
-    if(!a.hash)fs.writeFileSync(p,data,{flag:'wx',mode:0o600})
-    else{
-     const tmp=path.join(path.dirname(p),'.'+crypto.randomUUID())
-     fs.writeFileSync(tmp,data,{flag:'wx',mode:0o600})
-     try{
-      const prev=fs.readFileSync(file(a.name))
-      check(hash(prev)===a.hash,'다른 곳에서 변경됐습니다. 비교하거나 새 사본으로 저장하세요.')
-      fs.writeFileSync(path.join(dir,a.hash+'.bak'),prev,{mode:0o600})
-      check(hash(fs.readFileSync(file(a.name)))===a.hash,'파일이 변경되었습니다.')
-      fs.chmodSync(tmp,fs.statSync(p).mode&0o777);fs.renameSync(tmp,p)
-     }finally{fs.rmSync(tmp,{force:true})}
-    }
-    return {hash:hash(data)}
-   }
-   case 'editor':{
-    spawn('/usr/bin/open',['-t',file(a.name)],{stdio:'ignore'});return true
-   }
-   case 'open':{
-    const p=file(a.name)
-    const url='obsidian://open?path='+encodeURIComponent(p)
-    spawn('/usr/bin/open',[url],{stdio:'ignore'});return true
-   }
    case 'run':return run(a)
    case 'stop':active?.('중단했습니다.');return true
    default:throw Error('지원하지 않는 요청입니다.')

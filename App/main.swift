@@ -1,4 +1,5 @@
 import Cocoa
+import UniformTypeIdentifiers
 import WebKit
 
 final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
@@ -9,6 +10,36 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRep
     let writer = DispatchQueue(label:"maestro.writer")
     var seq = 0
     var buffer = Data()
+    private let folderKey = "minutesVault"
+    private func savedFolder() -> URL? {
+        guard let url = UserDefaults.standard.url(forKey:folderKey),
+              let flags = try? url.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]),
+              flags.isDirectory == true, flags.isSymbolicLink != true else {return nil}
+        return url
+    }
+    @objc private func preferences() {
+        let alert = NSAlert()
+        let selected = UserDefaults.standard.url(forKey:folderKey)
+        alert.messageText = "Obsidian 연동"
+        alert.informativeText = "선택한 보관함 폴더를 회의록의 기본 저장 위치로 사용합니다. 기존 노트는 읽지 않습니다.\n\n" + (selected?.path ?? "연결 안 됨")
+        alert.addButton(withTitle:selected == nil ? "보관함 선택…" : "폴더 변경…")
+        alert.addButton(withTitle:"닫기")
+        if selected != nil {alert.addButton(withTitle:"연결 해제")}
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            let picker = NSOpenPanel()
+            picker.canChooseDirectories = true
+            picker.canChooseFiles = false
+            picker.prompt = "연결"
+            picker.directoryURL = savedFolder()
+            if picker.runModal() == .OK,let url = picker.url {
+                UserDefaults.standard.set(url.resolvingSymlinksInPath(),forKey:folderKey)
+            }
+        case .alertThirdButtonReturn:
+            UserDefaults.standard.removeObject(forKey:folderKey)
+        default: break
+        }
+    }
     func applicationDidFinishLaunching(_ note: Notification) {
         let resources = Bundle.main.resourceURL!
         let smoke = CommandLine.arguments.contains("--self-check")
@@ -21,6 +52,8 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRep
         let menu = NSMenu()
         let app = menu.addItem(withTitle:"ROUNDTABLE",action:nil,keyEquivalent:"")
         app.submenu = NSMenu()
+        app.submenu!.addItem(withTitle:"설정…",action:#selector(preferences),keyEquivalent:",").target = self
+        app.submenu!.addItem(.separator())
         app.submenu!.addItem(withTitle:"종료",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         let edit = menu.addItem(withTitle:"편집",action:nil,keyEquivalent:"")
         edit.submenu = NSMenu(title:"편집")
@@ -112,13 +145,22 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRep
             }
             return
         }
-        if op=="folder" || op=="project" {
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = false
-            panel.canChooseDirectories = true
-            panel.prompt = op=="project" ? "프로젝트 연결" : "Markdown 폴더 연결"
-            guard panel.runModal() == .OK,let path = panel.url?.path else {replyHandler(false,nil);return}
-            msg["args"] = ["root":path]
+        if op=="export" {
+            guard let args=msg["args"] as? [String:Any], let text=args["body"] as? String else {replyHandler(nil,"회의록이 없습니다.");return}
+            let panel=NSSavePanel()
+            panel.title="회의록 저장"
+            panel.directoryURL = savedFolder() ?? FileManager.default.urls(for:.documentDirectory,in:.userDomainMask).first
+            let date = DateFormatter()
+            date.dateFormat = "yyyy-MM-dd HHmm"
+            panel.nameFieldStringValue="회의록 " + date.string(from:Date()) + ".md"
+            panel.allowedContentTypes=[UTType(filenameExtension:"md") ?? .plainText]
+            panel.canCreateDirectories=true
+            guard panel.runModal() == .OK, let url=panel.url else {replyHandler(false,nil);return}
+            do {
+                try text.write(to:url,atomically:true,encoding:.utf8)
+                replyHandler(true,nil)
+            } catch {replyHandler(nil,error.localizedDescription)}
+            return
         }
         seq += 1
         msg["id"] = seq

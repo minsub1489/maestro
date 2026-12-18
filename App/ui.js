@@ -10,20 +10,16 @@ function ava(i){
 }
 const nav=$('nav'),main=$('main'),dlg=$('dialog');
 function side(){
-const work=view==='work';
-nav.innerHTML='<div class="brand row"><img src="assets/Roundtable-Mark.png" alt=""><span class="wordmark">ROUNDTABLE</span></div><div class="switch">'+btn('work','NotebookPen','내 작업',work?'on':'')+btn('hub','Bot','에이전트',work?'':'on')+'</div>'+
-(work?workNav():
-btn('search','Hash','빠른 검색　⌘K')+btn('agents','Blocks','에이전트 관리',view==='agents'?'active':'')+btn('usage','ChartNoAxesColumn','사용량',view==='usage'?'active':'')+'<div class="row spread label">대화방'+btn('new','Plus','','','새 대화방')+'</div>'+rooms.map((r,i)=>btn('r'+i,'Hash','<span class="cut">'+esc(r.name)+'</span>',view==='room'&&r===room?'active':'',r.name)).join(''))+
-'<div class="bottom"><small>'+esc(running?running.room.name+' · 진행 중':'이 Mac에 저장됨')+'</small></div>';
+nav.innerHTML='<div class="brand row"><img src="assets/Roundtable-Mark.png" alt=""><span class="wordmark">ROUNDTABLE</span></div>'+
+ btn('new','Plus','새 회의','outline')+'<div class="row spread label">회의 목록'+btn('search',null,'⌘ K','','회의 검색')+'</div>'+
+ rooms.map((r,i)=>btn('r'+i,'MessageSquare','<span class="cut">'+esc(r.name)+'</span>'+(shared?.room===r?'<small>공유 중</small>':''),r===room?'active':'',r.name)).join('')+
+ '<div class="bottom"><small>'+esc(running?running.room.name+' · 답변 진행 중':'이 Mac에 저장됨')+'</small></div>'
 }
 function head(title,buttons=''){return '<header>'+btn('menu','Menu','','mobile','메뉴')+'<h1 class="cut">'+esc(title)+'</h1>'+buttons+'</header>'}
 function render(){
 side();$('#shade').className='';nav.className='';
-if(view==='work')return workPage();
-if(view==='agents')return agentPage();
-if(view==='usage')return usagePage();
-main.innerHTML=head(room.name,(room.dm==null?btn('people','UserRoundPlus',shared?.room===room?'참가자 '+shared.people.length:'게스트 초대','outline'):'')+btn('invite','Plus','<span class="wide">AI 초대</span>','','AI 초대')+btn('start','Play','회의 시작','primary')+btn('info','PanelRight','','narrow','방 정보'))+
-'<div class="layout"><div class="chat">'+(room.agenda?'<div class="pin">'+icon('Pin')+'<b>안건</b> <span class="cut">'+esc(room.agenda)+'</span></div>':'')+'<div id="feed" role="log"></div><div id="state" aria-live="polite"></div><div class="composer"><textarea rows="2" id="input" aria-label="메시지" placeholder="메시지를 입력하거나 @로 지정하세요"></textarea><div class="row">'+btn('mention','AtSign','','','대상 지정')+btn('attach','FileText','노트 가져오기','muted')+btn('send','ArrowUp','','primary','보내기')+'</div></div></div><aside></aside></div>';
+main.innerHTML=head(room.name,btn('people','UserRoundPlus',shared?.room===room?'참가자 '+shared.people.length:'게스트 초대','outline')+btn('invite','Plus','<span class="wide">AI 초대</span>','','AI 초대')+btn('start','Play','회의 시작','primary')+btn('info','PanelRight','','narrow','방 정보'))+
+'<div class="layout"><div class="chat">'+(room.agenda?'<div class="pin">'+icon('Pin')+'<b>안건</b> <span class="cut">'+esc(room.agenda)+'</span></div>':'')+'<div id="feed" role="log"></div><div id="state" aria-live="polite"></div><div class="composer"><textarea rows="2" id="input" aria-label="메시지" placeholder="메시지를 입력하거나 @로 지정하세요"></textarea><div class="row">'+btn('mention','AtSign','','','대상 지정')+btn('send','ArrowUp','','primary','보내기')+'</div></div></div><aside></aside></div>';
 $('#input').value=room.draft;$('#input').oninput=e=>{room.draft=e.target.value;persist()};
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();send()}};
 feed();rail();state();
@@ -33,15 +29,16 @@ dlg.innerHTML='<h2>'+title+'</h2>'+content+'<div role="alert" hidden></div><foot
 }
 function fail(t){const e=$('dialog [role=alert]');e.hidden=false;e.textContent=t;return false}
 function create(isAgent){
-modal(isAgent?'에이전트 추가':'새 대화방','<input type="text" maxlength="70" aria-label="이름" placeholder="이름">'+(isAgent?'<small>직접 전달로 추가합니다. 설정에서 실행 방식을 변경할 수 있습니다.</small>':'<small>Codex와 Antigravity가 참여합니다.</small>'),'추가',()=>{
+modal(isAgent?'에이전트 추가':'새 회의','<input type="text" maxlength="70" aria-label="이름" placeholder="이름">'+(isAgent?'<small>직접 전달로 추가합니다. 설정에서 실행 방식을 변경할 수 있습니다.</small>':'<small>Codex와 Antigravity가 참여합니다.</small>'),'추가',()=>{
 const v=$('dialog input').value.trim();if(!v)return fail('이름을 입력하세요.');
 if((isAgent?agents.map(a=>a[0]):rooms.map(r=>r.name)).some(n=>n.toLowerCase()===v.toLowerCase()))return fail('이미 사용 중인 이름입니다.');
-if(isAgent)agents.push([v,null,'']);else{room=mkRoom(v);rooms.push(room);view='room'}render()})
+if(isAgent){agents.push([v,null,'']);room.members.push(agents.length-1)}else{room=mkRoom(v);rooms.push(room)}render()})
 }
 function invite(){
-const others=agents.map((a,i)=>i).filter(i=>!room.members.includes(i));
-modal('에이전트 초대',others.length?'<p class="muted">이전 대화는 공유하지 않습니다.</p>'+others.map(i=>'<label class="row"><input type="checkbox" value="'+i+'">'+ava(i)+esc(agents[i][0])+'<small>'+mode(i)+'</small></label>').join(''):'<p>모두 참여하고 있습니다.</p>',others.length?'초대':'',()=>{
-const ids=[...dlg.querySelectorAll(':checked')].map(e=>+e.value);if(!ids.length)return fail('초대할 에이전트를 선택하세요.');room.members.push(...ids);persist();rail()})
+ modal('AI 참여자','<p class="muted">다음 회의 발언에 참여할 AI를 선택하세요.</p>'+agents.map((a,i)=>'<label class="row"><input type="checkbox" value="'+i+'" '+(room.members.includes(i)?'checked':'')+'>'+ava(i)+label(i)+'<small>'+mode(i)+'</small></label>').join('')+btn('add','Plus','새 AI 추가','plain'),'적용',()=>{
+  room.members=Array.from(dlg.querySelectorAll('input:checked'),e=>Number(e.value))
+  rail()
+ })
 }
 function choose(paste){
 const list=room.members;
@@ -49,7 +46,7 @@ modal(paste?'답변 직접 추가':'답변할 에이전트',list.map(i=>btn('pic
 list.forEach(i=>$('#pick'+i).onclick=()=>{dlg.close();if(!paste){$('#input').value=room.draft='@'+agents[i][0]+' '+room.draft;$('#input').focus();return}
 modal(esc(agents[i][0])+' 답변','<textarea rows="5" aria-label="직접 가져온 답변" placeholder="가져온 답변을 붙여 넣으세요"></textarea>','추가',()=>{let t=$('dialog textarea').value.trim();if(!t)return fail('답변을 입력하세요.');append(room,i,t,null,'직접 추가')})})
 }
-function go(v){view=v;week=false;render()}
+function go(){render()}
 function closePanels(){nav.className='';$('#shade').className='';if($('aside'))$('aside').className=''}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open)closePanels()});
 $('#shade').onclick=closePanels;

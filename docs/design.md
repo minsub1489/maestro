@@ -1,19 +1,19 @@
 # ROUNDTABLE 설계와 구현 범위
 
-## 내 작업
+## 회의실
 
-Obsidian 보관함과 프로젝트 폴더를 따로 지정한다. 문서의 선택 영역은 대상 방의 입력창에만 복사한다. 회의록은 발언 원문을 보존하고 결정과 다음 할 일을 작성할 자리를 둔다. 파일을 저장할 때 읽었던 버전의 SHA-256과 현재 내용을 비교하고, 변경이 있으면 덮어쓰기를 거부한다.
+왼쪽에서 회의를 새로 만들고 이전 발언을 검색한다. 가운데에서는 사람과 AI가 함께 대화한다. 오른쪽에는 참석자, 참여 AI, 이번 회의의 답변과 토큰, 회의록 저장만 둔다. 방장 프로필에는 왕관을 사용한다. 앱 심벌은 원탁에 모인 세 사람과 초대 기호다.
 
-## 에이전트
+## AI 발언
 
-방에 초대해도 이전 발언은 일괄 전달하지 않는다. 일반 메시지는 로컬에 남고 @ 지정이나 1:1 질문은 대상과 공유 내용을 확인한 뒤 실행한다. 자동 회의는 순차 발언으로 진행한다. 두 번째 에이전트는 첫 제안에 반론을 제시하고 마지막 발언자는 의견을 정리한다. 중단, 재시도, 건너뛰기와 의견 추가를 지원한다.
+방에 초대해도 이전 발언은 일괄 전달하지 않는다. 공유 중인 방에서는 일반 메시지도 참가자에게 보인다. @ 지정이나 게스트 질문은 대상과 공유 내용을 확인한 뒤 실행한다. 자동 회의는 순차 발언으로 진행한다. 두 번째 에이전트는 첫 제안에 반론을 제시하고 마지막 발언자는 의견을 정리한다. 중단, 재시도, 건너뛰기와 의견 추가를 지원한다.
 
 ## 실행과 데이터
 
 - App/main.swift가 앱 창과 네이티브 폴더 선택기를 제공한다. 로컬 리소스만 로드하고 WebKit 메시지를 자식 프로세스에 넘긴다.
-- App/app.js와 App/ui.js가 대화와 회의 실행 상태를 관리한다. App/core.js는 순서와 기간별 통계를 계산한다.
-- App/service.cjs가 CLI 실행, SQLite, 파일 검증과 저장을 담당한다. [Codex](https://developers.openai.com/codex/noninteractive/), [Antigravity](https://antigravity.google/docs/cli/headless/), [Gemini CLI](https://geminicli.com/docs/cli/headless/)의 구조화된 응답을 사용한다.
-- 향후 과제는 실행별 비용과 잔여량, 보관함 전문 검색, 장기 실행 복구, CLI별 권한 세분화다.
+- App/app.js와 App/ui.js가 대화와 회의 실행 상태를 관리한다. App/core.js는 발언 순서와 상한을 계산한다.
+- App/service.cjs가 CLI 실행, SQLite, 게스트 서버 관리를 담당한다. [Codex](https://developers.openai.com/codex/noninteractive/), [Antigravity](https://antigravity.google/docs/cli/headless/), [Gemini CLI](https://geminicli.com/docs/cli/headless/)의 구조화된 응답을 사용한다.
+- 향후 과제는 실행별 비용과 잔여량, 실행 복구, CLI별 권한 세분화다.
 
 ## 참고 프로젝트
 
@@ -26,7 +26,7 @@ Obsidian 보관함과 프로젝트 폴더를 따로 지정한다. 문서의 선�
 | 참고한 오픈소스 | 적용한 부분 |
 | --- | --- |
 | [AIGIT](https://github.com/beyondworks/aigit) | AI별 연결 방식과 공유 범위를 구분하고 초대된 참가자의 접근을 제한한다. 외부 공개 터널 대신 로컬 네트워크만 사용한다. |
-| [Open WebUI](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/keyboard-shortcuts.mdx) | ⌘K로 방, 에이전트, 발언을 한 번에 찾고 원문으로 이동한다. |
-| [Agentrove](https://github.com/Mng-dev-ai/agentrove) | 사용자와 여러 에이전트가 같은 채널에서 협의하고 작업 파일 검토는 별도 공간에서 진행한다. |
+| [Open WebUI](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/keyboard-shortcuts.mdx) | ⌘K로 회의와 발언을 한 번에 찾고 원문으로 이동한다. |
+| [Agentrove](https://github.com/Mng-dev-ai/agentrove) | 사용자와 여러 에이전트가 같은 채널에서 협의한다. |
 | [LobeHub](https://github.com/lobehub/lobehub) | 에이전트마다 역할을 지정하고 마지막 발언에서 쟁점을 정리한다. 최종 실행 권한은 사람이 가진다. |
 | [dotline](https://github.com/okgrit/dotline) | 요청과 답변을 분리한다. 외부 앱에서 답변을 가져오는 동안 다음 순서를 기다린다. |

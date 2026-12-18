@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict')
 ;(async()=>{
  const dir=fs.mkdtempSync('/private/tmp/maestro-ui-'),root=dir+'/vault'
  fs.mkdirSync(root);fs.writeFileSync(root+'/app.ts','const n=1')
- const api=service(dir),browser=await chromium.launch(),calls=[],errors=[]
+ let exported;const api=service(dir),browser=await chromium.launch(),calls=[],errors=[]
  try{
  const page=await browser.newPage({viewport:{width:1360,height:860}})
  page.setDefaultTimeout(5000)
@@ -14,7 +14,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict')
    await new Promise(r=>setTimeout(r,180))
    return {text:'응답 '+calls.length,tokens:15}
   }
-  if(op==='folder'||op==='project')return api(op,{root})
+  if(op==='export'){exported=args.body;return true}
   if(op==='init')return {...await api(op),tools:[true,true,true]}
   return api(op,args)
  })
@@ -66,20 +66,18 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict')
  await start();await page.waitForSelector('#stop');await click('#stop');await page.waitForTimeout(300);assert.equal(calls.length,1)
  await start();await page.waitForSelector('#state:has-text("답변 4개")')
  assert.equal(calls.length,5);assert(calls[2].prompt.includes('응답 2'));assert(!calls[2].prompt.includes('수동'))
- await click('aside #minutes');await click('#ok');await click('#folder');await page.waitForSelector('#note')
- await click('#save');await fill('dialog input','테스트.md');await click('#ok')
- await page.waitForSelector('#n0')
- assert(fs.readFileSync(root+'/테스트.md','utf8').includes('응답 5'))
- await page.locator('#note').selectText();await click('#share');await click('#ok')
+ assert.equal(await page.locator('#work,#agents,#usage,#code').count(),0)
+ await click('aside #minutes')
+ assert(!(await page.innerText('body')).includes('Obsidian'))
+ assert((await page.inputValue('dialog textarea')).includes('\n## 발언 기록'))
+ await click('#ok')
+ assert(exported.includes('응답 5')&&exported.includes('지우'))
+ await click('#new');await fill('dialog input','두 번째 회의');await click('#ok')
+ await fill('#input','미전송 초안')
  await page.waitForTimeout(200);await page.reload();await page.waitForSelector('#input')
- assert((await page.inputValue('#input')).includes('응답 5'))
- await click('#usage');assert((await page.innerText('.stats')).includes('135'))
- await click('#agents');await click('#add');await fill('dialog input','새 에이전트');await click('#ok')
- await click('#dm6');await fill('#input','요청');await click('#send');await click('#cancel')
- await click('#work');await click('#code');await click('#project');await click('#src0')
- await fill('#note','const n=2');await click('#review');await click('#ok')
- await page.waitForSelector('dialog',{state:'hidden'})
- assert.equal(fs.readFileSync(root+'/app.ts','utf8'),'const n=2')
+ assert.equal(await page.inputValue('#input'),'미전송 초안')
+ await click('#r0')
+ assert((await page.innerText('aside')).includes('135'))
  assert.deepEqual(errors,[]);console.log('UI passed')
  }finally{await api('end');await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })()
